@@ -1,12 +1,12 @@
 # kintsugi.lock — tool-written state; do not hand-edit.
 # What this repo HAS, per artifact (base version + exact canonical blob).
 kintsugi_schema: 1
-canonical_version: 3.12.2
-synced: '2026-10-21T21:55:28Z'
+canonical_version: 3.12.3
+synced: '2026-10-24T02:04:41Z'
 artifacts:
   .claude/skills/adr-authoring/SKILL.md:
-    base_version: 3.12.2
-    base_blob: 47316e5a44295bf82d74dc1afcef9fe75cb3ec21
+    base_version: 3.12.3
+    base_blob: 13ebbb106487e96e5d0a6fc1453421edb2d30684
   .claude/skills/adr-authoring/references/depth.md:
     base_version: 3.11.1
     base_blob: 479e7aeaa4fac1c6fed7d2d57077e8c1ef58bca4
@@ -17,8 +17,8 @@ artifacts:
     base_version: 3.11.6
     base_blob: edb0148e4db42c6b6df925cdf9f2b8fc5ab2b968
   .claude/skills/adrs4ai-tooling/SKILL.md:
-    base_version: 3.12.2
-    base_blob: 1670047c86ed391c98fa127d6656c187c5e9617e
+    base_version: 3.12.3
+    base_blob: 8ffc963e0343992ca2c661412de783f74360f77a
   .claude/skills/adrs4ai-tooling/references/seats-models-and-usage-caps.md:
     base_version: 3.12.0
     base_blob: 605522d466ce3290eec7e0beefd2005ba8999520
