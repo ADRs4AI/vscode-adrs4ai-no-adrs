@@ -189,14 +189,15 @@ describe('Webview script block syntax', () => {
 
   it('ADR-0025 panel-aggregation: createOrShow and the constructor both take a CompositeIndex', () => {
     // ADR-0034: both gained an optional tour-slug parameter — the CompositeIndex requirement itself is unchanged.
-    expect(PANEL_SRC).toContain('createOrShow(composite: CompositeIndex, tourSlug?: string)')
+    // ADR-0046-adjacent (2026-10-24): both gained a further optional root-path parameter.
+    expect(PANEL_SRC).toContain('createOrShow(composite: CompositeIndex, tourSlug?: string, rootPath?: string)')
     // 2026-10-11: this used to pin `private readonly composite`, which had
     // quietly encoded the frozen-index BUG as a requirement — the composite
     // is REPLACED wholesale on a root-set refresh, so a panel that can never
     // adopt the replacement renders the newest tours as empty (Concertmaster's
     // specimen; behavioral coverage in panelCompositeRefresh.test.ts). The
     // field must stay swappable; what matters structurally is the type.
-    expect(PANEL_SRC).toContain('constructor(private composite: CompositeIndex, initialTourSlug?: string)')
+    expect(PANEL_SRC).toContain('constructor(private composite: CompositeIndex, initialTourSlug?: string, initialRootPath?: string)')
     expect(PANEL_SRC).not.toContain('private readonly composite: CompositeIndex')
   })
 
@@ -207,8 +208,11 @@ describe('Webview script block syntax', () => {
   // left activeTourSlug untouched when tourSlug was omitted. Fixed by
   // making every call state its intended mode outright: setTour(undefined)
   // now explicitly returns to the full walk instead of being skipped.
-  it('createOrShow calls setTour UNCONDITIONALLY on an already-open panel — omitting tourSlug must clear tour mode, not leave it alone', () => {
-    expect(PANEL_SRC).toContain('OpenQuestionsPanel.instance.setTour(tourSlug)')
+  // ADR-0046-adjacent (2026-10-24): the same unconditional-mode discipline
+  // now covers root-scope too, via the general setScope both setTour and
+  // createOrShow route through.
+  it('createOrShow calls setScope UNCONDITIONALLY on an already-open panel — omitting tourSlug/rootPath must clear that mode, not leave it alone', () => {
+    expect(PANEL_SRC).toContain('OpenQuestionsPanel.instance.setScope(tourSlug, rootPath)')
     expect(PANEL_SRC).not.toContain('if (tourSlug) OpenQuestionsPanel.instance.setTour(tourSlug)')
   })
 
@@ -216,10 +220,20 @@ describe('Webview script block syntax', () => {
     expect(PANEL_SRC).toContain('setTour(tourSlug: string | undefined): void')
   })
 
+  it('setTour delegates to the general setScope, clearing any root-scope (mutually exclusive modes)', () => {
+    expect(PANEL_SRC).toContain('this.setScope(tourSlug, undefined)')
+  })
+
   // Regression (same report): the tab title never distinguished tour mode from the plain walk.
   it('the panel title reflects tour mode, and reverts to "Open Questions" outside it', () => {
-    expect(PANEL_SRC).toContain("this.panel.title = found ? `Tour: ${found.tour.title}` : 'Open Questions'")
+    expect(PANEL_SRC).toContain('this.panel.title = `Tour: ${found.tour.title}`')
     expect(PANEL_SRC).toContain('this.updatePanelTitle()')
+  })
+
+  // ADR-0046-adjacent (2026-10-24): the title also distinguishes root-scope,
+  // same reasoning as tour mode — indistinguishable chrome hides the mode.
+  it('the panel title also reflects root-scope, when a label is available', () => {
+    expect(PANEL_SRC).toContain("`Open Questions: ${rootLabel}`")
   })
 
   // Regression (Jérémie via Facet, 2026-07-28 inbox 1337): the authored-

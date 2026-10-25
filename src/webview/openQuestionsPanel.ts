@@ -213,6 +213,7 @@ type WebviewMessage =
   | { type: 'showDraftDiff'; mine: string; theirs: string; questionText: string }
   /** ADR-0034: leave tour mode, back to the full open-questions walk. */
   | { type: 'exitTour' }
+  | { type: 'exitRootScope' }
   /**
    * ADR-0035 Iteration 3 (seed-2026-07-30, "frictionless observation
    * reporting"): a human-authored observation about the current
@@ -273,6 +274,19 @@ export class OpenQuestionsPanel {
   /** ADR-0034: when set, sendQuestions() walks exactly this tour's unanswered, resolvable entries, in tour order, instead of every open question. Same executor, tour-mode dress — never a second component. */
   private activeTourSlug: string | undefined
 
+  /**
+   * Founder Report, 2026-10-24 ("I am shown to question 45 of 173... "):
+   * clicking a specific root's own "N open questions" header used to carry
+   * zero information about which root was meant — the command had no
+   * arguments, so an already-open panel just revealed wherever it was left,
+   * unrelated to what was clicked. When set, sendQuestions() scopes
+   * buildAllQuestions() to exactly this root's own path. Mutually exclusive
+   * with activeTourSlug (same "every call fully specifies its mode"
+   * discipline as the tour-mode fix this comment sits beside) — entering
+   * tour mode clears this, and this is never set while a tour is active.
+   */
+  private activeRootPath: string | undefined
+
   /** ADR-0035 Iteration 2: signatures of tour-unresolved-refs ledger records already written THIS session — re-opening the same broken tour five times writes one record, not five. Session-scoped by design (a fresh panel instance re-logs, since the whole point is "the human/model is looking at this broken tour right now"). */
   private tourUnresolvedSignaturesLogged = new Set<string>()
 
@@ -281,7 +295,7 @@ export class OpenQuestionsPanel {
 
   // ---------------------------------------------------------------------------
 
-  static createOrShow(composite: CompositeIndex, tourSlug?: string): void {
+  static createOrShow(composite: CompositeIndex, tourSlug?: string, rootPath?: string): void {
     if (OpenQuestionsPanel.instance) {
       OpenQuestionsPanel.instance.panel.reveal(vscode.ViewColumn.One)
       // Bug fix (Facet's live click-through report, 2026-07-26 inbox
@@ -295,14 +309,14 @@ export class OpenQuestionsPanel {
       // Second net for the frozen-index class: every caller already hands us
       // the CURRENT composite, so an open panel adopts it rather than
       // discarding the argument. Identity-guarded — the common case passes
-      // the same instance, and `setTour` below pushes anyway.
+      // the same instance, and `setScope` below pushes anyway.
       if (composite !== OpenQuestionsPanel.instance.composite) {
         OpenQuestionsPanel.instance.setComposite(composite)
       }
-      OpenQuestionsPanel.instance.setTour(tourSlug)
+      OpenQuestionsPanel.instance.setScope(tourSlug, rootPath)
       return
     }
-    new OpenQuestionsPanel(composite, tourSlug)
+    new OpenQuestionsPanel(composite, tourSlug, rootPath)
   }
 
   /** Jump the open panel to a specific question by ID. Call after createOrShow. */
@@ -321,15 +335,28 @@ export class OpenQuestionsPanel {
    * non-tour question while tour mode was active used to be a no-op).
    */
   setTour(tourSlug: string | undefined): void {
+    this.setScope(tourSlug, undefined)
+  }
+
+  /**
+   * ADR-0046-adjacent (2026-10-24): the general form setTour above delegates
+   * to — tour mode and root-scope are mutually exclusive, same "every call
+   * fully specifies the desired mode" discipline Facet's fix established for
+   * tour mode alone. `rootPath` is ignored when `tourSlug` is set.
+   */
+  setScope(tourSlug: string | undefined, rootPath: string | undefined): void {
     this.activeTourSlug = tourSlug
+    this.activeRootPath = tourSlug ? undefined : rootPath
     this.updatePanelTitle()
     this.sendQuestions()
   }
 
-  /** Bug fix (Facet, 2026-07-26 inbox 0349): the tab title never reflected tour mode — indistinguishable from the plain walk at a glance. */
+  /** Bug fix (Facet, 2026-07-26 inbox 0349): the tab title never reflected tour mode — indistinguishable from the plain walk at a glance. Extended 2026-10-24 for root-scope, same reasoning. */
   private updatePanelTitle(): void {
     const found = this.activeTourSlug ? this.composite.findTour(this.activeTourSlug) : undefined
-    this.panel.title = found ? `Tour: ${found.tour.title}` : 'Open Questions'
+    if (found) { this.panel.title = `Tour: ${found.tour.title}`; return }
+    const rootLabel = this.activeRootPath ? this.rootCaptions().get(this.activeRootPath) : undefined
+    this.panel.title = rootLabel ? `Open Questions: ${rootLabel}` : 'Open Questions'
   }
 
   /**
@@ -361,9 +388,10 @@ export class OpenQuestionsPanel {
 
   private compositeSubscription?: () => void
 
-  private constructor(private composite: CompositeIndex, initialTourSlug?: string) {
+  private constructor(private composite: CompositeIndex, initialTourSlug?: string, initialRootPath?: string) {
     OpenQuestionsPanel.instance = this
     this.activeTourSlug = initialTourSlug
+    this.activeRootPath = initialTourSlug ? undefined : initialRootPath
 
     // ADR-0023: docs/adr/.working/ — committed substrate, not a gitignored
     // sidecar (Jérémie's completist reversal). Owned by the ADR directory,
@@ -631,8 +659,18 @@ export class OpenQuestionsPanel {
   }
 
   private sendQuestions(): void {
-    const questions = this.activeTourSlug ? this.buildTourQuestions(this.activeTourSlug) : this.buildAllQuestions()
+    const questions = this.activeTourSlug
+      ? this.buildTourQuestions(this.activeTourSlug)
+      : this.buildAllQuestions(this.activeRootPath)
     const tour = this.activeTourSlug ? this.buildTourMeta(this.activeTourSlug) : null
+    // ADR-0046-adjacent (2026-10-24): label for the exit-scope banner. Falls
+    // back to the bare path if this root never got a caption (shouldn't
+    // happen in practice — rootCaptions() covers every node the composite
+    // walks — but a label-less scope is still a real scope, never silently
+    // dropped).
+    const rootScope = (!this.activeTourSlug && this.activeRootPath)
+      ? { path: this.activeRootPath, label: this.rootCaptions().get(this.activeRootPath) ?? this.activeRootPath }
+      : null
 
     const cfg = vscode.workspace.getConfiguration('adrManager')
     const settingsName = cfg.get<string>('humanName', '')
@@ -642,6 +680,7 @@ export class OpenQuestionsPanel {
       corpusEmpty: isCorpusEmpty(this.composite),
       questions,
       tour,
+      rootScope,
       renderTitleMarkdown: vscode.workspace.getConfiguration('adrManager').get<boolean>('renderMarkdownInQuestionTitles', true),
       // Priority: settings > git config > top name from ADR index
       gitAuthor: settingsName || getGitUserName() || extractHumanNames(this.composite.allAdrs())[0],
@@ -663,8 +702,14 @@ export class OpenQuestionsPanel {
     })
   }
 
-  /** The ordinary walk: every open question across every root — unchanged from before ADR-0034. */
-  private buildAllQuestions(): WebviewQuestion[] {
+  /**
+   * The ordinary walk: every open question across every root — unchanged
+   * from before ADR-0034. `scopedRootPath` (ADR-0046-adjacent, 2026-10-24)
+   * narrows to exactly one node, matching `openQuestionCountForNode`'s own
+   * single-node (never-descendant-walking) count exactly — the same number
+   * the clicked header promised.
+   */
+  private buildAllQuestions(scopedRootPath?: string): WebviewQuestion[] {
     // ADR-0025 panel-aggregation (Option A): walk every root in the
     // composite, not just a single AdrIndex/SeedIndex pair. groupSortKey is
     // prefixed by root namespace FIRST so the TOC clusters by project (per
@@ -675,6 +720,7 @@ export class OpenQuestionsPanel {
     const questions: WebviewQuestion[] = []
     const captions = this.rootCaptions()
     for (const node of this.composite.walk()) {
+      if (scopedRootPath && node.path !== scopedRootPath) continue
       const rootCaption = captions.get(node.path) ?? node.namespace
       // Document-level pause (2026-08-06 ruling): paused docs' questions never reach the walk.
       const adrRows: WebviewQuestion[] = node.adrs.allAdrs().flatMap(adr => isDocumentPausedStatus(adr.status) ? [] : this.buildRows(adr.questions, this.adrRowOpts(adr, captions)))
@@ -950,6 +996,7 @@ export class OpenQuestionsPanel {
       case 'retrySave': await this.retrySave(msg.adrPath); break
       case 'showDraftDiff': await this.showDraftDiff(msg.mine, msg.theirs, msg.questionText); break
       case 'exitTour': this.setTour(undefined); break
+      case 'exitRootScope': this.setScope(undefined, undefined); break
       case 'reportObservation': await this.reportObservation(msg); break
       case 'openExternalUrl': await this.openExternalUrl(msg.href); break
       case 'openDeepLinkRef': await vscode.commands.executeCommand(OPEN_DEEP_LINK_COMMAND, msg.ref); break
@@ -2304,6 +2351,12 @@ textarea.expanded{min-height:70vh;height:70vh}
   <a id="exit-tour" role="button">← Exit tour, back to all open questions</a>
 </div>
 
+<!-- ADR-0046-adjacent (2026-10-24): root-scope banner — hidden outside root-scope mode, mutually exclusive with tour-header above (setScope never sets both). -->
+<div class="tour-header" id="root-scope-header" style="display:none">
+  <div class="tour-header-title" id="root-scope-title"></div>
+  <a id="exit-root-scope" role="button">← Show all open questions</a>
+</div>
+
 <div id="card">
   <div class="counter-row">
     <div class="counter" id="counter"></div>
@@ -2545,6 +2598,11 @@ let lastQuestionsGeneration = -1;
 // null outside tour mode — set fresh from every 'questions' push, never
 // cached longer than that (doctrine 1: facts and claims both re-read live).
 let activeTour = null;
+// ADR-0046-adjacent (2026-10-24): the active root-scope's {path, label}, or
+// null — set fresh from every 'questions' push, same live-not-cached
+// discipline as activeTour above. Mutually exclusive with activeTour (the
+// host never sends both non-null in the same push).
+let activeRootScope = null;
 let corpusEmpty = false;
 const saved = vscode.getState() || {};
 
@@ -3241,6 +3299,16 @@ function hideOverlay() { $id('q-overlay').classList.remove('open'); }
 // assumed the affordance was discoverable; the founder's 10-12 verdict showed
 // it was not. The tax concern is kept instead by REMEMBERING a collapse
 // per-tour, so closing it once keeps it closed for that tour.
+// ADR-0046-adjacent (2026-10-24): simplest possible banner — no theme, no
+// prologue, just the label and an exit link. Mutually exclusive with the
+// tour header above (the host's setScope never pushes both non-null).
+function renderRootScopeHeader() {
+  const header = $id('root-scope-header');
+  if (!activeRootScope) { header.style.display = 'none'; return; }
+  header.style.display = 'flex';
+  $id('root-scope-title').textContent = 'Showing open questions for: ' + activeRootScope.label;
+}
+
 let prologueOpen = false;
 let prologueTourSlug = null;
 const prologueCollapsed = new Set();
@@ -3357,6 +3425,10 @@ $id('tour-header-title').addEventListener('keydown', e => {
 $id('exit-tour').addEventListener('click', e => {
   e.preventDefault();
   vscode.postMessage({ type: 'exitTour' });
+});
+$id('exit-root-scope').addEventListener('click', e => {
+  e.preventDefault();
+  vscode.postMessage({ type: 'exitRootScope' });
 });
 // ADR-0025 panel-aggregation: null = "All roots". Scoped to the TOC overlay
 // only — the main single-question Cmd+Enter flow always advances through
@@ -3938,6 +4010,8 @@ window.addEventListener('message', e => {
     corpusEmpty = !!msg.corpusEmpty;
     activeTour = msg.tour || null;
     renderTourHeader();
+    activeRootScope = msg.rootScope || null;
+    renderRootScopeHeader();
     const poolChanged = previousTourSlug !== (activeTour ? activeTour.slug : null);
     recCollapseThreshold = msg.recommendationCollapseThreshold || 0;
     reportButtonEnabled = !!msg.reportButtonEnabled;

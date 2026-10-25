@@ -16,3 +16,13 @@
 export function coerceTourSlug(arg: unknown): string | undefined {
   return typeof arg === 'string' && arg.length > 0 ? arg : undefined
 }
+
+/**
+ * ADR-0046-adjacent (2026-10-24): same untrust-the-boundary discipline as
+ * coerceTourSlug, for openQuestionsPanel's second argument (a root path,
+ * explicit from the open-questions-header tree item only — every other
+ * invocation of this command passes nothing for it, never a guess).
+ */
+export function coerceRootPath(arg: unknown): string | undefined {
+  return typeof arg === 'string' && arg.length > 0 ? arg : undefined
+}

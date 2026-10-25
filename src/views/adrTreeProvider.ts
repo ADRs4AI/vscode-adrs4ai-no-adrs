@@ -248,9 +248,17 @@ export class AdrTreeItem extends vscode.TreeItem {
     }
 
     if (opts.kind === 'open-questions-header') {
+      // Founder Report, 2026-10-24 ("I am shown to question 45 of 173... "):
+      // this used to pass no arguments at all — a specific root's own "N
+      // open questions" header opened the SAME global panel every other
+      // entry point does, with nothing to tell it which root was meant.
+      // rootNode is present here exactly when the tree is multi-root (see
+      // AdrTreeItemOptions' own doc comment) — the N=1 case has nothing to
+      // scope to, so arguments stays undefined there, same as before.
       this.command = {
         command: 'adrManager.openQuestionsPanel',
         title: 'Answer Open Questions',
+        arguments: opts.rootNode ? [undefined, opts.rootNode.path] : undefined,
       }
     }
 

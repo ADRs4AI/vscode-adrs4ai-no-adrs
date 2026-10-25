@@ -20,7 +20,7 @@
  */
 
 import * as vscode from 'vscode'
-import { coerceTourSlug } from './webview/commandArgs'
+import { coerceTourSlug, coerceRootPath } from './webview/commandArgs'
 import { isCorpusEmpty } from './webview/corpusEmpty'
 import * as path from 'path'
 import * as fs from 'fs'
@@ -816,12 +816,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
     // ADR-0034: tour tree items pass their slug as the first argument
     // ("Walk Tour" command) — the plain sidebar/toolbar invocation passes
-    // none, opening the ordinary full walk.
-    registerLoggedCommand('adrManager.openQuestionsPanel', (tourSlugArg?: unknown) => {
+    // none, opening the ordinary full walk. ADR-0046-adjacent (2026-10-24):
+    // a specific root's open-questions-header passes that root's path as
+    // the SECOND argument — never the first, so an old caller passing only
+    // a tour slug is unaffected.
+    registerLoggedCommand('adrManager.openQuestionsPanel', (tourSlugArg?: unknown, rootPathArg?: unknown) => {
       // Fix (Jérémie's GIF-rerecording catch, 2026-08-18): the view/title
       // button's invocation lets VS Code inject a non-string first argument;
       // trusting it as a slug rendered "All caught up" over open questions.
-      if (compositeIndex) OpenQuestionsPanel.createOrShow(compositeIndex, coerceTourSlug(tourSlugArg));
+      if (compositeIndex) OpenQuestionsPanel.createOrShow(compositeIndex, coerceTourSlug(tourSlugArg), coerceRootPath(rootPathArg));
     }),
 
     // Fixture 5's smoke-test harness catch (2026-09-06, priority-A pass) —
