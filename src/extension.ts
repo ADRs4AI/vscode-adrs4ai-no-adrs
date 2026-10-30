@@ -1697,8 +1697,27 @@ async function commitAdrChanges(adrDirRel: string, targetRootPath?: string, scop
   // it stole focus from whatever he was typing into by then. Only the
   // global/toolbar commit (no targetRootPath — it doesn't know yet which
   // repos are dirty) still needs the full fan-out.
+  //
+  // Founder Report (schoolhouse-hq, a 26-root composite, 2026-10-30):
+  // "commit wouldn't work (or is EXTREMELY slow)." refreshRepositories was
+  // always Promise.all (parallel, not sequential) — the wait is bounded by
+  // the SLOWEST single repo's status(), not their sum, which was already as
+  // fast as a full fan-out can be. What this comment itself named as a
+  // still-open gap at 22 roots ("no progress indicator") is what the
+  // symptom actually was at 26: a silent multi-second wait with nothing on
+  // screen reads as "doesn't work," not "is thinking." Only the unscoped
+  // (global/toolbar) branch gets this — the scoped, single-repo case this
+  // same comment's own history (v0.7.129) already made fast enough that a
+  // progress UI would be pure chrome for it.
   const targetRepo = targetRootPath ? findRepoForFile(api.repositories, targetRootPath) : undefined;
-  await refreshRepositories(targetRootPath ? (targetRepo ? [targetRepo] : []) : api.repositories);
+  if (!targetRootPath) {
+    await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: `ADR Manager: checking ${api.repositories.length} repositor${api.repositories.length === 1 ? 'y' : 'ies'} for changes…` },
+      () => refreshRepositories(api.repositories),
+    );
+  } else {
+    await refreshRepositories(targetRepo ? [targetRepo] : ([] as any[])); // eslint-disable-line @typescript-eslint/no-explicit-any
+  }
 
   const groups = groupChangesByOwningRoot<any, any>(api.repositories, adrDirRel, fp => compositeIndex!.findRoot(fp)); // eslint-disable-line @typescript-eslint/no-explicit-any
   const dirtyRoots: DirtyRoot[] = groups

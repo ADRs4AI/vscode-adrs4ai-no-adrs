@@ -555,6 +555,36 @@ describe('menu-command smoke test — real handlers, real fixture data, mixed-ca
       expect(owningRepo.add).toHaveBeenCalledWith([adrPath])
       expect(owningRepo.commit).toHaveBeenCalledTimes(1)
     })
+
+    // Founder Report, schoolhouse-hq (a 26-root composite), 2026-10-30:
+    // "commit wouldn't work (or is EXTREMELY slow)." refreshRepositories was
+    // already Promise.all (parallel) — the unscoped/global commit's wait was
+    // always bounded by the slowest single repo, not their sum, which was
+    // already the best a full fan-out can do. The actual gap, named in this
+    // repo's own v0.7.129 comment as still-open: no progress indicator, so a
+    // genuinely slow (not broken) multi-second wait across many repos read
+    // as "doesn't work."
+    it('the GLOBAL/toolbar commit shows a progress notification while checking every repo — the item-scoped commit shows none', async () => {
+      resetInteractionState()
+      const { owningRepo, unrelatedRepo } = withTwoRepos()
+      vi.mocked(mockWindow.withProgress).mockClear()
+
+      queueInputBox('scoped commit')
+      await getRegisteredCommand('adrManager.commitAdrs')!(fixtures().adr)
+      expect(mockWindow.withProgress).not.toHaveBeenCalled()
+
+      vi.mocked(mockWindow.withProgress).mockClear()
+      owningRepo.status.mockClear()
+      unrelatedRepo.status.mockClear()
+      queueInputBox('global commit')
+      await getRegisteredCommand('adrManager.commitAllAdrs')!()
+      expect(mockWindow.withProgress).toHaveBeenCalledTimes(1)
+      const [opts] = vi.mocked(mockWindow.withProgress).mock.calls[0]
+      expect((opts as { title: string }).title).toContain('checking 2 repositories for changes')
+      // The progress wrapper must not change WHICH repos get refreshed — still every one, same as before this fix.
+      expect(owningRepo.status).toHaveBeenCalled()
+      expect(unrelatedRepo.status).toHaveBeenCalled()
+    })
   })
 
   // Founder Report, porthole (ADR-0018), 2026-10-13: "ESC would just skip

@@ -157,6 +157,7 @@ export enum StatusBarAlignment { Left = 1, Right = 2 }
 export enum DiagnosticSeverity { Error = 0, Warning = 1, Information = 2, Hint = 3 }
 export enum CodeActionKind { QuickFix = 'quickfix' as any } // eslint-disable-line @typescript-eslint/no-explicit-any
 export enum ViewColumn { Active = -1, Beside = -2, One = 1, Two = 2 }
+export enum ProgressLocation { SourceControl = 1, Window = 10, Notification = 15 }
 export enum TextEditorRevealType { Default = 0, InCenter = 1, InCenterIfOutsideViewport = 2, AtTop = 3 }
 
 export class TreeItem {
@@ -458,7 +459,7 @@ export const workspace = mockWorkspace
 
 export default {
   Position, Range, Selection, RelativePattern, EventEmitter, Uri,
-  TreeItemCollapsibleState, StatusBarAlignment, DiagnosticSeverity, CodeActionKind, ViewColumn, TextEditorRevealType,
+  TreeItemCollapsibleState, StatusBarAlignment, DiagnosticSeverity, CodeActionKind, ViewColumn, ProgressLocation, TextEditorRevealType,
   TreeItem, ThemeIcon, ThemeColor, Diagnostic, CodeAction, WorkspaceEdit,
   window, workspace, commands, languages, extensions, env,
 }
