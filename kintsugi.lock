@@ -1,8 +1,8 @@
 # kintsugi.lock — tool-written state; do not hand-edit.
 # What this repo HAS, per artifact (base version + exact canonical blob).
 kintsugi_schema: 1
-canonical_version: 3.12.3
-synced: '2026-10-24T02:04:41Z'
+canonical_version: 3.12.4
+synced: '2026-11-05T09:49:08Z'
 artifacts:
   .claude/skills/adr-authoring/SKILL.md:
     base_version: 3.12.3
@@ -31,8 +31,8 @@ artifacts:
   CLAUDE.md:
     state_at_adopt: unknown-base
   QUICK-START.md:
-    base_version: 3.12.0
-    base_blob: dfe398524801cf15c83f4697d32619e2021fd6b9
+    base_version: 3.12.4
+    base_blob: f6e3eb8185904d798f1667963ae935b20c7df92a
   docs/METHODOLOGY.md:
     state_at_adopt: unknown-base
   docs/adr/AGENTS.md:
@@ -53,8 +53,8 @@ artifacts:
     base_version: 3.9.2
     base_blob: 75bfa61e4ce325dd4b9defa7dba5896c7c94c52b
   docs/adr/templates/placeholders.yaml:
-    base_version: 3.12.2
-    base_blob: 52506c8a48ae6de12294f26e18c615520fe57de2
+    base_version: 3.12.4
+    base_blob: ded4f1116f86ab9f253670ee3571a871945e307c
   docs/adr/templates/seed.md:
     state_at_adopt: unknown-base
   docs/inbox/CONVENTIONS.md:
