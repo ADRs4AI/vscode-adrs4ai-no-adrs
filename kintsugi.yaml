@@ -90,6 +90,12 @@ artifacts:
 
   scripts/pneumatic-shim.sh:
     class: stencil     # the crew layer's one front door (ADR-0044 molt); template-maintained, instances never adapt it — row added post-copy by the fleet manifest heal (Tender 5, 2026-10-21; §1b catch №4)
+  scripts/refresh-terminals.py:
+    class: stencil     # ROWED at v3.12.5 by the founder's own live hard-fail (Tender §1b catch №6, 2026-11-16: a justfile-CREATE hive got the verb without the engine — "can't open scripts/refresh-terminals.py"). The 2026-08-10 "transition state, never rowed" ruling takes the seat.conf retraction (2026-08-14's own precedent): while the justfile ships the verb, the engine is a template artifact in fact. Retires to pneumatic at the port (Understudy's scope-call) — row and recipe leave together
+  scripts/blame.py:
+    class: stencil     # same catch, same retraction, same retirement clause as refresh-terminals.py above
+  scripts/registry_lib.py:
+    class: stencil     # their shared helpers (extracted verbatim at v3.12.4); the travels-or-rests-together clause enacted — the trio rows together, retires together at the pneumatic port
   docs/adr/templates/placeholders.yaml:
     class: stencil     # the ⟦SIGIL⟧ + fixtures registry the healed justfile's instantiate-check reads — heals in lockstep with the check (Tender 5, 2026-10-21; §1b catch №3)
   # pneumatic — wake/messaging/registry machinery; arrives via PyPI, never via
