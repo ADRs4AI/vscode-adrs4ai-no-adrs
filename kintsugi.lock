@@ -1,8 +1,8 @@
 # kintsugi.lock — tool-written state; do not hand-edit.
 # What this repo HAS, per artifact (base version + exact canonical blob).
 kintsugi_schema: 1
-canonical_version: 3.12.4
-synced: '2026-11-05T09:49:08Z'
+canonical_version: 3.12.5
+synced: '2026-11-17T03:18:26Z'
 artifacts:
   .claude/skills/adr-authoring/SKILL.md:
     base_version: 3.12.3
@@ -68,7 +68,16 @@ artifacts:
     state_at_adopt: unknown-base
   justfile:
     state_at_adopt: unknown-base
+  scripts/blame.py:
+    base_version: 3.12.5
+    base_blob: 8e1cc7bd15b116db427fc6fd288f694815faceea
   scripts/pneumatic-shim.sh:
     base_version: 3.12.2
     base_blob: 603aa066a00ba8a3eeeac24a72aef65899771a94
+  scripts/refresh-terminals.py:
+    base_version: 3.12.5
+    base_blob: 335d04383025bf2000dc7ea21cbe8482229116bd
+  scripts/registry_lib.py:
+    base_version: 3.12.5
+    base_blob: b07a63c0ad5cc7c7398bf40cbd1b10d266aad3b9
 applied_bundles: []
