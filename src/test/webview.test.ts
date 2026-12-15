@@ -944,6 +944,35 @@ describe('Webview script block syntax', () => {
     })
   })
 
+  // Regression test (Splice 4, splice@workprint, founder screenshot
+  // 2026-12-15, docs/inbox/2026-12-15-1707-splice-to-gleaner-...): Splice
+  // traced a real gap in looksLikeNewBlock — it recognizes code
+  // placeholders, tables, HRs, headings, blockquotes, and ordered-list
+  // markers as "this ends a flat continuation," but never an UNORDERED
+  // bullet. A column-0 "- " line immediately after an ordered list's own
+  // flat (soft-wrapped) continuation text had nothing to stop it from
+  // being absorbed as more of that continuation, instead of starting its
+  // own new list. (Splice's own report additionally diagnosed a lack of
+  // leading-whitespace tolerance across these same checks, for content
+  // that arrives pre-indented as a uniform block — verified real, but the
+  // catastrophic symptom their screenshot showed is fully explained and
+  // fixed by the upstream extractor.ts/hardwrap.ts fixes alongside this
+  // one; see the reply brief for why the indent-tolerant rewrite is
+  // scoped out of this pass.)
+  describe('Regression test: a column-0 unordered bullet is recognized as a new block, not absorbed into a preceding flat continuation (Splice 4, 2026-12-15)', () => {
+    it('a bullet list starting right after an ordered item\'s flat-continuation line renders as its own <ul>, not swallowed into the <ol>\'s <li>', () => {
+      const h = createWebviewHarness()
+      const renderMarkdown = h.sandbox.renderMarkdown as (md: string) => string
+      const html = renderMarkdown([
+        '1. First item wraps',
+        'onto a flat continuation line.',
+        '- A genuinely new bullet list starts here.',
+      ].join('\n'))
+      expect(html).toContain('<ol><li>First item wraps onto a flat continuation line.</li></ol>')
+      expect(html).toContain('<ul><li>A genuinely new bullet list starts here.</li></ul>')
+    })
+  })
+
   // Regression tests (fixes real founder-reported bug, Gleaner's brief
   // 2026-08-05-0414: "The part 'First, the census' doesn't get bolded. It
   // looks like the first character was truncated..."). Bug: renderInline()'s

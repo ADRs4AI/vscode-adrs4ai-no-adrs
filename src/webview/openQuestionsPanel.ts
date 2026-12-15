@@ -2717,15 +2717,19 @@ function renderMarkdown(md) {
   // Guards the lazy-continuation join above: a line immediately following a
   // list item with no blank line between them is normally just wrapped
   // overflow text, but if it's ITSELF the start of some other block
-  // construct (heading, HR, blockquote, table, a new ordered-list item),
-  // it must not be swallowed into the previous <li>.
+  // construct (heading, HR, blockquote, table, a new ordered-list item,
+  // a new UNORDERED-list item), it must not be swallowed into the previous
+  // <li>. Splice 4 (2026-12-15, docs/inbox/...-splice-to-gleaner-...): the
+  // unordered-bullet case was missing entirely — a column-0 "- " line had
+  // nothing here to stop it being absorbed as more flat continuation text.
   function looksLikeNewBlock(line) {
     return /^\\x00CODE\\d+\\x00$/.test(line.trim())
       || /^\\|/.test(line)
       || /^---+$/.test(line.trim())
       || /^#{1,4}\\s+/.test(line)
       || line.startsWith('> ') || line === '>'
-      || /^\\d+\\.\\s+/.test(line);
+      || /^\\d+\\.\\s+/.test(line)
+      || /^[\\-\\*]\\s+/.test(line);
   }
 
   // Tables
