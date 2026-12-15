@@ -252,6 +252,18 @@ function isListContinuationLine(line, minIndent, previousLine) {
 
     if (!isPlusContinuation && !isNumericParenContinuation) return false;
   }
+  // Splice 4 (2026-12-15, docs/inbox/...-splice-to-gleaner-...): matchListItem's
+  // indent cap (0-3 spaces — CommonMark's paragraph-vs-indented-code-block
+  // rule, not a nested-list-indent rule) means a 4+-space CHILD list item
+  // — its marker column at or past the parent's own content column
+  // (minIndent, already guaranteed by the check above) — returns null from
+  // matchListItem, so `listItem` is falsy and the block above never runs.
+  // Without this, such a line fell through to "return true," getting
+  // absorbed as flat continuation prose instead of recursed into as its
+  // own nested item. Kept a direct, auditable mirror of hardwrap.ts's fix
+  // for the same bug, per this file's own "lift it, don't reinvent it"
+  // discipline.
+  if (!listItem && /^\s*(?:[-*+]|(?:0|[1-9]\d{0,8})[.)])\s+\S/.test(line)) return false;
   if (/^#{1,6}\s+/.test(trimmed)) return false;
   if (/^>/.test(trimmed)) return false;
   if (/^\|/.test(trimmed)) return false;
@@ -499,6 +511,22 @@ function runSelfTests() {
       name: 'nested list stays nested',
       input: '1. Parent item:\n   - Nested child\n   - Second child\n',
       expected: '1. Parent item:\n   - Nested child\n   - Second child\n',
+    },
+    {
+      // Splice 4 (2026-12-15, docs/inbox/...-splice-to-gleaner-...):
+      // matchListItem's 0-3-space indent cap (CommonMark's paragraph-vs-
+      // indented-code-block rule, not a nested-list-indent rule) meant a
+      // 4-space child under a 2-space parent failed matchListItem and fell
+      // through isListContinuationLine's checks to "return true," flattening
+      // the whole nested sub-list onto the parent's single line.
+      name: '4-space nested list under a 2-space parent stays nested',
+      input: '  - Parent item\n    - Nested child\n    - Second child\n',
+      expected: '  - Parent item\n    - Nested child\n    - Second child\n',
+    },
+    {
+      name: '4-space nested list under a column-0 parent stays nested',
+      input: '- Parent item\n    - Nested child\n',
+      expected: '- Parent item\n    - Nested child\n',
     },
     {
       name: 'blockquote unwraps soft-wrapped prose',
