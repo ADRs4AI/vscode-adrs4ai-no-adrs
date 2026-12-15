@@ -67,6 +67,47 @@ describe('unwrapListItems', () => {
     const out = unwrapListItems(['- An option', '**ANS:** (by Human)'])
     expect(out).toEqual(['- An option', '**ANS:** (by Human)'])
   })
+
+  // Splice 4 (2026-12-15, docs/inbox/...-splice-to-gleaner-...): LIST_ITEM_RE
+  // caps leading indent at 0-3 spaces — CommonMark's own paragraph-vs-
+  // indented-code-block rule, not a nested-list-indent rule. A 4-space
+  // child bullet under a 2-space parent failed matchListItem (4 > 3),
+  // then isListContinuationLine wrongly absorbed it as flat continuation
+  // text, destroying the nested list structure before renderMarkdown ever
+  // saw it.
+  it('a 4-space child bullet under a 2-space parent is NOT absorbed into the parent — it stays its own item', () => {
+    const out = unwrapListItems([
+      '  - Parent item',
+      '    - Child item one',
+      '    - Child item two',
+    ])
+    expect(out).toEqual([
+      '  - Parent item',
+      '    - Child item one',
+      '    - Child item two',
+    ])
+  })
+
+  it('a 4-space child bullet under a column-0 parent is NOT absorbed either — the bug is general, not depth-specific', () => {
+    const out = unwrapListItems([
+      '- Parent item',
+      '    - Child item',
+    ])
+    expect(out).toEqual([
+      '- Parent item',
+      '    - Child item',
+    ])
+  })
+
+  it('a genuinely wrapped (non-list) continuation line at 4+ spaces still joins flat, unchanged', () => {
+    const out = unwrapListItems([
+      '- A bullet wraps',
+      '    onto a deeply-indented continuation line with no marker at all.',
+    ])
+    expect(out).toEqual([
+      '- A bullet wraps onto a deeply-indented continuation line with no marker at all.',
+    ])
+  })
 })
 
 describe('unwrapParagraphs', () => {

@@ -57,6 +57,18 @@ function isListContinuationLine(line: string, minIndent: number): boolean {
   if (countLeadingSpaces(line) < minIndent) return false;
   const trimmed = line.trim();
   if (matchListItem(line)) return false;
+  // Splice 4 (2026-12-15, docs/inbox/...-splice-to-gleaner-...): matchListItem's
+  // indent cap (0-3 spaces — CommonMark's paragraph-vs-indented-code-block
+  // rule, not a nested-list-indent rule) means a 4+-space CHILD list item
+  // — its marker column at or past the parent's own content column
+  // (minIndent, already guaranteed by the check above) — fails
+  // matchListItem and fell through to here, getting absorbed as flat
+  // continuation prose instead of recursed into as its own nested item.
+  // Any line this deep that itself looks like a list marker is a nested
+  // child, never continuation text — matches matchListItem's own
+  // unconditional "a `- `/`1. ` prefix at a valid indent IS a list item"
+  // treatment, just extended past the 3-space cap.
+  if (/^\s*(?:[-*+]|(?:0|[1-9]\d{0,8})[.)])\s+\S/.test(line)) return false;
   if (/^#{1,6}\s+/.test(trimmed)) return false;
   if (/^>/.test(trimmed)) return false;
   if (/^\|/.test(trimmed)) return false;
