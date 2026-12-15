@@ -5383,3 +5383,73 @@ describe("Regression tests: @adr-* markers share the after-heading comment run (
     expect(q.slug).toBe('qst-explicit')
   })
 })
+
+describe('Regression tests: a #### heading INSIDE a ### QST is nested content, not a sibling subsection boundary (Splice 4, splice@workprint, founder screenshot 2026-12-15)', () => {
+  // buildSubsections split a parent body into subsections at every heading
+  // of level >= 3, with no regard for whether that heading was a SIBLING
+  // of the currently-open subsection or nested DEEPER inside it. A ###
+  // QST opens a subsection at level 3; a #### heading later in that same
+  // QST's own body (e.g. a decorative sub-heading above a comparison
+  // table) is ALSO level >= 3, so it incorrectly closed the QST's body —
+  // truncating rawBody/recommendation to whatever came before the ####,
+  // with zero parse warnings — and opened a bogus new top-level
+  // "subsection" keyed to non-QST heading text that the rest of the
+  // extractor never recognizes, silently dropping everything after it.
+  it('a #### heading between "- Need:" and "**Recommendation**:" does not truncate the question body', () => {
+    const doc = [
+      '## Open Questions', '',
+      '### QST-VENUE-CONFIRMED: Which venue fits best?',
+      '- Status: unanswered',
+      '- Why asking: Two candidate venues remain.',
+      '- Need: pick a letter',
+      '',
+      '#### Epistemic & Structural Comparison of Candidate Venues', '',
+      '| Venue | Scope |',
+      '|---|---|',
+      '| CL | Flagship archival journal |',
+      '| TACL | Empirical NLP journal |',
+      '',
+      '**Recommendation**: (by Someone)',
+      '**A — Computational Linguistics.** Rolling metrics suit this work.', '',
+    ].join('\n')
+    const q = parseAdr(doc, '/fake/x.md').questions[0]
+    expect(q.rawBody).toBeDefined()
+    expect(q.rawBody ?? '').toContain('Epistemic & Structural Comparison')
+    expect(q.rawBody ?? '').toContain('Flagship archival journal')
+    expect(q.recommendation).toBeDefined()
+    expect(q.recommendation ?? '').toContain('Computational Linguistics')
+  })
+
+  it('a genuine SIBLING ### heading after a ### QST still correctly closes it (no regression on the documented use case)', () => {
+    const doc = [
+      '## Open Questions', '',
+      '### QST: First question?',
+      '- Status: unanswered',
+      '- Why asking: reason one.',
+      '',
+      '### QST: Second question?',
+      '- Status: unanswered',
+      '- Why asking: reason two.', '',
+    ].join('\n')
+    const qs = parseAdr(doc, '/fake/x.md').questions
+    expect(qs).toHaveLength(2)
+    expect(qs[0].text).toBe('First question?')
+    expect(qs[0].whyAsking).toBe('reason one.')
+    expect(qs[1].text).toBe('Second question?')
+    expect(qs[1].whyAsking).toBe('reason two.')
+  })
+
+  it('a ## (level-2) heading after a ### QST still correctly closes it too (shallower-or-equal always closes)', () => {
+    const doc = [
+      '## Open Questions', '',
+      '### QST: First question?',
+      '- Status: unanswered',
+      '- Why asking: reason one.', '',
+      '## Supporting Materials', '',
+      'Some unrelated content that must not leak into the question above.', '',
+    ].join('\n')
+    const q = parseAdr(doc, '/fake/x.md').questions[0]
+    expect(q.whyAsking).toBe('reason one.')
+    expect(q.rawBody ?? '').not.toContain('unrelated content')
+  })
+})

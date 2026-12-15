@@ -901,7 +901,19 @@ export function buildSubsections(
   let current: { heading: ReturnType<typeof tokenize>[number] & { kind: 'heading' }; body: Token[] } | null = null;
 
   for (const token of bodyTokens) {
-    if (token.kind === 'heading' && token.level >= 3) {
+    // Splice 4 (2026-12-15, docs/inbox/...-splice-to-gleaner-...): this
+    // used to split on EVERY heading >= level 3, with no regard for
+    // whether it was a SIBLING of the currently-open subsection or nested
+    // DEEPER inside it. A #### heading used purely as decorative structure
+    // INSIDE a ### QST's own body (e.g. above a comparison table) is also
+    // level >= 3, so it incorrectly closed the QST out early — truncating
+    // its rawBody/recommendation to whatever came before the ####, with
+    // zero parse warnings — and opened a bogus new "subsection" keyed to
+    // non-QST heading text. A heading only starts a new sibling once
+    // `current` is open if it is AT OR SHALLOWER than `current`'s own
+    // level; anything deeper is nested content, same discipline as
+    // isNestedRelativeToField above for list fields.
+    if (token.kind === 'heading' && (current ? token.level <= current.heading.level : token.level >= 3)) {
       if (current) {
         subsections.push(buildSection(
           { heading: current.heading, body: current.body },
