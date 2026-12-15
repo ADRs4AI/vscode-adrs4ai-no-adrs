@@ -5213,6 +5213,62 @@ describe('Regression tests: a numbered sub-list nested under "- Why asking:"/"- 
     expect(q.whyAsking).toBe('intro.')
     expect(q.need).toBe('something else entirely.')
   })
+
+  // Round 3 (Splice 4, splice@workprint, founder screenshot 2026-12-15,
+  // docs/inbox/2026-12-15-1707-splice-to-gleaner-...): Round 2's "indentation
+  // decides nesting, never the marker character" fix still had two gaps —
+  // isContinuation's guards ran on the BLANK-LINE and BOLD-LINE checks
+  // unconditionally, never consulting isNestedRelativeToField the way
+  // looksLikeSiblingField already did two lines above.
+  it('a blank line inside "- Why asking:" does not end the field when the next line is still indented (multi-paragraph nested content)', () => {
+    const doc = [
+      '## Open Questions', '',
+      '### QST: Which venue fits best?',
+      '- Why asking: Two things changed:',
+      '  1. First reason.',
+      '  2. Second reason.',
+      '',
+      '  **Comparison of Venues**:',
+      '  - Computational Linguistics: flagship archival journal.',
+      '- Need: pick a letter', '',
+    ].join('\n')
+    const q = parseAdr(doc, '/fake/x.md').questions[0]
+    expect(q.whyAsking).toContain('Second reason.')
+    expect(q.whyAsking).toContain('Comparison of Venues')
+    expect(q.whyAsking).toContain('Computational Linguistics')
+    // Round 1/2's failure mode: content silently relocated to rawBody.
+    expect(q.rawBody ?? '').not.toContain('Comparison of Venues')
+  })
+
+  it('a bare bold line nested under "- Why asking:" (no leading bullet marker) is content, not a Recommendation/ANS terminator', () => {
+    const doc = [
+      '## Open Questions', '',
+      '### QST: Which venue fits best?',
+      '- Why asking: intro sentence:',
+      '  **Comparison of Venues**:',
+      '  - Computational Linguistics: flagship archival journal.',
+      '- Need: pick a letter', '',
+    ].join('\n')
+    const q = parseAdr(doc, '/fake/x.md').questions[0]
+    expect(q.whyAsking).toContain('Comparison of Venues')
+    expect(q.whyAsking).toContain('Computational Linguistics')
+    expect(q.need).toBe('pick a letter')
+  })
+
+  it('an UNINDENTED bold line ("**Recommendation**:"-shaped, at the field\'s own column) still correctly ends the continuation', () => {
+    const doc = [
+      '## Open Questions', '',
+      '### QST: Q?',
+      '- Why asking: intro.',
+      '',
+      '**Recommendation**: (by Someone)',
+      'A — pick this.',
+      '- Status: unanswered', '',
+    ].join('\n')
+    const q = parseAdr(doc, '/fake/x.md').questions[0]
+    expect(q.whyAsking).toBe('intro.')
+    expect(q.recommendation ?? '').toContain('A — pick this.')
+  })
 })
 
 describe('Regression tests: recommendation text preserves list-item boundaries (fourth instance of the systemic class, Gleaner\'s brief 2026-08-11-0147, our own repo ADR-0032)', () => {

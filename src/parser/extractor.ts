@@ -567,6 +567,23 @@ function resolveNavHeadingIdentity(heading: string): NavHeadingMatch | null {
 }
 
 /**
+ * Does the next NON-BLANK line (scanning forward from `fromIndex + 1`) sit
+ * deeper than `baseIndent`? Used by isContinuation (below) to tell a blank
+ * line that merely separates two paragraphs of the SAME nested list item
+ * (CommonMark allows this) from a blank line that genuinely ends the field.
+ * Returns false (ends the field) if no further non-blank line exists.
+ */
+function nextNonBlankIndentExceeds(lines: string[], fromIndex: number, baseIndent: number): boolean {
+  for (let j = fromIndex + 1; j < lines.length; j++) {
+    const trimmed = lines[j].trim();
+    if (trimmed === '') continue;
+    const indent = lines[j].length - lines[j].trimStart().length;
+    return indent > baseIndent;
+  }
+  return false;
+}
+
+/**
  * ADR-0018 (QST/ANS Substrate): exported so seedExtractor.ts can build a
  * section — including its navCode/heading-level checks — for a seed's
  * top-level (##) sections the same way parseAdr() does, not a narrower
@@ -1495,6 +1512,13 @@ export function extractQuestion(
   // further than the field itself) apart from a new SIBLING field at the
   // field's own column — see the fix note at isContinuation.
   let fieldBaseIndent = 0;
+  // A blank line was skipped because the next non-blank line is still
+  // nested relative to fieldBaseIndent (a multi-paragraph list item, e.g.
+  // a sub-heading between two parts of a nested list) — the next
+  // continuation line joins with a real paragraph break instead of a
+  // flat space. See the fix note at isContinuation (Splice 4's report,
+  // 2026-12-15, docs/inbox/...-splice-to-gleaner-...).
+  let pendingParagraphBreak = false;
   const answerLines: string[] = [];
   // Dialogue layering (system3 ADR-0033, 2026-07-24): a QST block can hold
   // MULTIPLE answer rounds interleaved with updated recommendations
@@ -1741,8 +1765,24 @@ export function extractQuestion(
     const rawIndent = lines[i].length - lines[i].trimStart().length;
     const isNestedRelativeToField = rawIndent > fieldBaseIndent;
     const looksLikeSiblingField = !isNestedRelativeToField && /^-\s+/.test(line);
-    const isContinuation = /^\s+\S/.test(lines[i]) && line !== ''
-      && !looksLikeSiblingField && !/^\*\*/.test(line);
+    // Round 3 (Splice 4, 2026-12-15, docs/inbox/...-splice-to-gleaner-...):
+    // two gaps in Round 2's "indentation decides nesting" rule.
+    // (a) A blank line used to end the field unconditionally — but
+    // CommonMark allows a blank line INSIDE a list item's own content, as
+    // long as what follows is still indented into that item. Look ahead:
+    // if the next non-blank line is still nested relative to the field,
+    // the blank line is an internal paragraph break, not a terminator.
+    // (b) "**" at the START of the trimmed line used to end the field
+    // unconditionally too — but that only correctly identifies a REAL
+    // sibling **Recommendation**/**ANS** marker when it sits at the
+    // field's own column. A bold lead-in line NESTED under the field
+    // (e.g. "  **Comparison of Venues**:") is content, exactly like the
+    // bullet case `looksLikeSiblingField` already gates two lines above —
+    // gate this check behind `!isNestedRelativeToField` the same way.
+    const isBlankButStillNested = line === '' && nextNonBlankIndentExceeds(lines, i, fieldBaseIndent);
+    const looksLikeTopLevelBoldMarker = !isNestedRelativeToField && /^\*\*/.test(line);
+    const isContinuation = (/^\s+\S/.test(lines[i]) || isBlankButStillNested)
+      && !looksLikeSiblingField && !looksLikeTopLevelBoldMarker;
 
     // A continuation line that is itself a nested list item — ordered
     // ("1. ") or bulleted ("- "/"* ") — must not be glued onto the growing
@@ -1753,9 +1793,16 @@ export function extractQuestion(
     // scratch. Every other continuation line (plain wrapped prose, whether
     // before any list starts or continuing a single item's own text) keeps
     // the flat space-join — renderMarkdown's own lazy-continuation rule
-    // for list items already handles that case correctly on its own.
+    // for list items already handles that case correctly on its own. A
+    // blank line swallowed by (a) above carries no text of its own — it
+    // contributes nothing but the PROMISE of a paragraph break, paid out
+    // on the next real content line instead of joined in on the spot
+    // (joining it here would double up with that next line's own joiner).
     const continuesListItem = /^\d+\.\s+/.test(line) || /^[-*]\s+/.test(line);
-    const joiner = continuesListItem ? '\n' : ' ';
+    const inOpenField = inWhyAsking || inWhyDeferring || inNeed;
+    if (inOpenField && isContinuation && isBlankButStillNested) { pendingParagraphBreak = true; continue; }
+    const joiner = pendingParagraphBreak ? '\n\n' : (continuesListItem ? '\n' : ' ');
+    pendingParagraphBreak = false;
 
     if (inWhyAsking) {
       if (isContinuation) { whyAsking = (whyAsking ?? '') + joiner + line; continue; }
